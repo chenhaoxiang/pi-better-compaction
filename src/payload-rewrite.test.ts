@@ -99,4 +99,22 @@ describe("alignPrunedInput", () => {
 		// status differs => should fail (only output is ignored)
 		expect(alignPrunedInput(actual, expected)).toBeUndefined();
 	});
+
+	test("accepts Pi 1.7 completed status on function calls", () => {
+		const actual = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}", status: "completed" }];
+		const expected = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}" }];
+		expect(alignPrunedInput(actual, expected)).toEqual([0]);
+	});
+
+	test("accepts Pi 1.7 completed status on custom tool calls", () => {
+		const actual = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "{}", status: "completed" }];
+		const expected = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "{}" }];
+		expect(alignPrunedInput(actual, expected)).toEqual([0]);
+	});
+
+	test("does not accept a non-terminal tool-call status", () => {
+		const actual = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}", status: "in_progress" }];
+		const expected = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
 });

@@ -229,6 +229,33 @@ function areEquivalentValues(left: unknown, right: unknown): boolean {
 	return false;
 }
 
+/**
+ * Pi 1.7 marks replayed function/custom tool calls as completed. Older Pi
+ * converters (including the pinned development SDK) omit that input-only
+ * status, so accept only this additive, closed compatibility field during
+ * replay alignment. The field is never ignored on other item types.
+ */
+function areReplayEquivalentValues(left: unknown, right: unknown): boolean {
+	if (areEquivalentValues(left, right)) return true;
+	if (!isRecord(left) || !isRecord(right) ||
+		(left.type !== "function_call" && left.type !== "custom_tool_call") ||
+		(left.type !== right.type)) return false;
+
+	const leftStatus = left.status;
+	const rightStatus = right.status;
+	const statusCompatible =
+		(leftStatus === undefined && rightStatus === "completed") ||
+		(leftStatus === "completed" && rightStatus === undefined);
+	if (!statusCompatible) return false;
+
+	const withoutStatus = (value: Record<string, unknown>) => {
+		const copy = { ...value };
+		delete copy.status;
+		return copy;
+	};
+	return areEquivalentValues(withoutStatus(left), withoutStatus(right));
+}
+
 // Match pruned output runs by call ID; all other items must stay unchanged. -- PI/gpt-6-astra
 /** @internal — exported for unit testing only */
 export function alignPrunedInput(actual: readonly unknown[], expected: readonly unknown[]): number[] | undefined {
@@ -248,7 +275,7 @@ export function alignPrunedInput(actual: readonly unknown[], expected: readonly 
 				const output = actual[actualIndex];
 				if (!isRecord(output) || output.type !== "function_call_output") break;
 				const index = typeof output.call_id === "string" ? outputs.get(output.call_id) : undefined;
-				if (index === undefined || !areEquivalentValues(
+				if (index === undefined || !areReplayEquivalentValues(
 					{ ...output, output: undefined },
 					{ ...(expected[index] as Record<string, unknown>), output: undefined },
 				)) return undefined;
@@ -258,7 +285,7 @@ export function alignPrunedInput(actual: readonly unknown[], expected: readonly 
 			}
 			if (outputs.size > 0) return undefined;
 		} else {
-			if (!areEquivalentValues(actual[actualIndex], item)) return undefined;
+			if (!areReplayEquivalentValues(actual[actualIndex], item)) return undefined;
 			indices.push(expectedIndex++);
 			actualIndex++;
 		}

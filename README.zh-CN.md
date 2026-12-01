@@ -176,9 +176,9 @@ pi 触发压缩时（`session_before_compact`）：
 
 以下原生回放兼容性和有界诊断已包含在 **0.7.4-fork.5**。旧 fork.4 安装和现有 session 仍保留为回退/运行历史，只有明确 reload 或替换后才会加载新代码。
 
-Pi 扩展可能在请求发送前给机器通知增加来源标记，但不修改原始 session。原生回放现在只对持久化的 `subagent-*` / `subagent_*` 自定义消息兼容精确的 `pi_subagents_notice` 来源封套，并要求原始正文、类型、内容块和条目数量都不变；未标记消息仍走原有严格对齐。实际 tail 以 Pi 当前请求中的条目为准，保留的历史不会重复，持久化 checkpoint 不会被改写。该兼容判断不发送模型请求。
+Pi 扩展可能在请求发送前给机器通知增加来源标记，但不修改原始 session。原生回放现在只对持久化的 `subagent-*` / `subagent_*` 自定义消息兼容精确的 `pi_subagents_notice` 来源封套，并要求原始正文、类型、内容块和条目数量都不变；Pi 1.7 还会给回放的 `function_call`/`custom_tool_call` 条目增加 `status: "completed"`，回放保护只兼容这一项明确的宿主版本差异，不放宽其他字段；未标记消息仍走原有严格对齐。实际 tail 以 Pi 当前请求中的条目为准，保留的历史不会重复，持久化 checkpoint 不会被改写。该兼容判断不发送模型请求。
 
-这不是对任意 custom context 改写的放行：正文或封套元数据被修改、消息被省略、人类消息伪装成通知、checkpoint 编辑不安全时仍 fail-closed。发生拒绝后可查看 `/compaction-status`：`Native replay guard: failed (...)` 是本地发送前观察，不是提供商调用失败；reload 或树导航会清理本次运行的观察，历史缺失诊断仍显示未知。
+这不是对任意 custom context 改写的放行：正文或封套元数据被修改、消息被省略、人类消息伪装成通知、工具调用状态不是 `completed` 或 checkpoint 编辑不安全时仍 fail-closed。发生拒绝后可查看 `/compaction-status`：`Native replay guard: failed (...)` 是本地发送前观察，不是提供商调用失败；reload 或树导航会清理本次运行的观察，历史缺失诊断仍显示未知。
 
 ## 调试
 
