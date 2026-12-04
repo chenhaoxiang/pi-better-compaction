@@ -117,4 +117,22 @@ describe("alignPrunedInput", () => {
 		const expected = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}" }];
 		expect(alignPrunedInput(actual, expected)).toBeUndefined();
 	});
+
+	test("completed status cannot hide a changed function call", () => {
+		const actual = [{ type: "function_call", call_id: "c1", name: "write", arguments: "{}", status: "completed" }];
+		const expected = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
+
+	test("completed status cannot hide changed custom tool input", () => {
+		const actual = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "changed", status: "completed" }];
+		const expected = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "original" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
+
+	test("completed status is not accepted on function-call outputs", () => {
+		const actual = [{ type: "function_call_output", call_id: "c1", output: "ok", status: "completed" }];
+		const expected = [{ type: "function_call_output", call_id: "c1", output: "ok" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
 });
