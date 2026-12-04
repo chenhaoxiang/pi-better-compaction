@@ -12,7 +12,7 @@
 
 ## 发布版本与分支约定
 
-本源码目标版本为 **0.7.4-fork.8**，基于社区 **0.7.4**，增加 Pi 1.7 原生回放兼容保护，并保留可验证的 portable 前缀接续、可取消的线性分块准备和原生 V2 诊断。此前 fork.6 及更早固定版本保留；旧运行时忽略前缀进度，回退可能需要完整重算。源码版本、GitHub 发布、磁盘选择和活跃会话加载分别核验；fork 使用 `<社区版本>-fork.<修订号>`，不冒充社区新版本。
+本源码目标版本为 **0.7.4-fork.9**，基于社区 **0.7.4**，增加 Pi 1.7 已完成工具调用及 grammar custom tool 回放的窄兼容保护，并保留可验证的 portable 前缀接续、可取消的线性分块准备和原生 V2 诊断。此前 fork.6 及更早固定版本保留；旧运行时忽略前缀进度，回退可能需要完整重算。源码版本、GitHub 发布、磁盘选择和活跃会话加载分别核验；fork 使用 `<社区版本>-fork.<修订号>`，不冒充社区新版本。
 
 - `main`：我们的维护、整合与发布主线，保留 fork 修复。
 - `upstream-main`：仅镜像社区 `main`，不加入 fork 提交，也不作为安装来源。
@@ -21,7 +21,7 @@
 固定版本安装：
 
 ```bash
-pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.8
+pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.9
 ```
 
 安装前核对同版本 Release 与校验文件确实存在。[GitHub Releases](https://github.com/chenhaoxiang/pi-better-compaction/releases) 提供可安装的包、来源清单和 `SHA256SUMS` 校验文件；这不是向上游作者的 npm 命名空间发布。发布及制品安装流程见[维护说明](docs/releasing.md)。
@@ -30,7 +30,7 @@ pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.8
 
 ```bash
 # 核对同版本 Release 后安装固定维护版。
-pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.8
+pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.9
 ```
 
 上游 npm 包 `@lll9p/pi-better-compaction` 是独立发布版本，不一定包含本 fork 的修复。只在安全空闲点按正常流程采用；安装不热更新活动会话，不为验证强制重载原业务。
@@ -176,7 +176,7 @@ pi 触发压缩时（`session_before_compact`）：
 
 以下原生回放兼容性和有界诊断已包含在 **0.7.4-fork.5**。旧 fork.4 安装和现有 session 仍保留为回退/运行历史，只有明确 reload 或替换后才会加载新代码。
 
-Pi 扩展可能在请求发送前给机器通知增加来源标记，但不修改原始 session。原生回放现在只对持久化的 `subagent-*` / `subagent_*` 自定义消息兼容精确的 `pi_subagents_notice` 来源封套，并要求原始正文、类型、内容块和条目数量都不变；Pi 1.7 还会给回放的 `function_call`/`custom_tool_call` 条目增加 `status: "completed"`，回放保护只兼容这一项明确的宿主版本差异，不放宽其他字段；未标记消息仍走原有严格对齐。实际 tail 以 Pi 当前请求中的条目为准，保留的历史不会重复，持久化 checkpoint 不会被改写。该兼容判断不发送模型请求。
+Pi 扩展可能在请求发送前给机器通知增加来源标记，但不修改原始 session。原生回放现在只对持久化的 `subagent-*` / `subagent_*` 自定义消息兼容精确的 `pi_subagents_notice` 来源封套，并要求原始正文、类型、内容块和条目数量都不变；Pi 1.7 还会给回放的 `function_call`/`custom_tool_call` 条目增加 `status: "completed"`；grammar 约束工具调用可能在 `function_call` 与 `custom_tool_call` 之间转换，回放保护只兼容精确的一字符串参数转换及 completed 状态差异，不放宽其他字段；未标记消息仍走原有严格对齐。实际 tail 以 Pi 当前请求中的条目为准，保留的历史不会重复，持久化 checkpoint 不会被改写。该兼容判断不发送模型请求。
 
 这不是对任意 custom context 改写的放行：正文或封套元数据被修改、消息被省略、人类消息伪装成通知、工具调用状态不是 `completed` 或 checkpoint 编辑不安全时仍 fail-closed。发生拒绝后可查看 `/compaction-status`：`Native replay guard: failed (...)` 是本地发送前观察，不是提供商调用失败；reload 或树导航会清理本次运行的观察，历史缺失诊断仍显示未知。
 

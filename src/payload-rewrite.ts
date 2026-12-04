@@ -233,27 +233,97 @@ function areEquivalentValues(left: unknown, right: unknown): boolean {
  * Pi 1.7 marks replayed function/custom tool calls as completed. Older Pi
  * converters (including the pinned development SDK) omit that input-only
  * status, so accept only this additive, closed compatibility field during
- * replay alignment. The field is never ignored on other item types.
+ * replay alignment. Pi can also switch a grammar-constrained call between
+ * function_call and custom_tool_call; that conversion is accepted only when
+ * the custom input is exactly the sole string argument wrapped by the older
+ * function-call shape. Other type or field changes remain fail-closed.
+ */
+function isReplayCallType(value: unknown): value is "function_call" | "custom_tool_call" {
+	return value === "function_call" || value === "custom_tool_call";
+}
+
+function isReplayOutputType(value: unknown): value is "function_call_output" | "custom_tool_call_output" {
+	return value === "function_call_output" || value === "custom_tool_call_output";
+}
+
+function isReplayStatusCompatible(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
+	const leftStatus = left.status;
+	const rightStatus = right.status;
+	return leftStatus === rightStatus ||
+		(leftStatus === undefined && rightStatus === "completed") ||
+		(leftStatus === "completed" && rightStatus === undefined);
+}
+
+function areReplayEquivalentToolCalls(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
+	if (!isReplayCallType(left.type) || !isReplayCallType(right.type)) return false;
+	if (!isReplayStatusCompatible(left, right)) return false;
+
+	if (left.type === right.type) {
+		const leftWithoutStatus = { ...left };
+		const rightWithoutStatus = { ...right };
+		delete leftWithoutStatus.status;
+		delete rightWithoutStatus.status;
+		return areEquivalentValues(leftWithoutStatus, rightWithoutStatus);
+	}
+
+	const functionCall = left.type === "function_call" ? left : right;
+	const customToolCall = left.type === "custom_tool_call" ? left : right;
+	const terminalStatus = (value: unknown) => value === undefined || value === "completed";
+	if (!terminalStatus(functionCall.status) || !terminalStatus(customToolCall.status) ||
+		functionCall.call_id !== customToolCall.call_id || functionCall.name !== customToolCall.name ||
+		typeof functionCall.arguments !== "string" || typeof customToolCall.input !== "string") return false;
+
+	const functionId = functionCall.id;
+	const customId = customToolCall.id;
+	if (functionId !== undefined && (typeof functionId !== "string" || !functionId.startsWith("fc_"))) return false;
+	if (customId !== undefined && (typeof customId !== "string" || !customId.startsWith("ctc_"))) return false;
+	if (functionId !== undefined && customId !== undefined && !areEquivalentValues(functionId, customId)) return false;
+
+	let argumentsValue: unknown;
+	try {
+		argumentsValue = JSON.parse(functionCall.arguments);
+	} catch {
+		return false;
+	}
+	if (!isRecord(argumentsValue)) return false;
+	const argumentKeys = Object.keys(argumentsValue);
+	if (argumentKeys.length !== 1 || typeof argumentsValue[argumentKeys[0]!] !== "string" ||
+		argumentsValue[argumentKeys[0]!] !== customToolCall.input) return false;
+
+	const normalizedFunctionCall = { ...functionCall };
+	const normalizedCustomToolCall = { ...customToolCall };
+	delete normalizedFunctionCall.type;
+	delete normalizedCustomToolCall.type;
+	delete normalizedFunctionCall.id;
+	delete normalizedCustomToolCall.id;
+	delete normalizedFunctionCall.status;
+	delete normalizedCustomToolCall.status;
+	delete normalizedFunctionCall.arguments;
+	delete normalizedCustomToolCall.input;
+	return areEquivalentValues(normalizedFunctionCall, normalizedCustomToolCall);
+}
+
+/**
+ * Compare the two output item spellings used for ordinary and grammar tool calls.
+ * The caller may replace output with undefined when comparing a pruned output run.
  */
 function areReplayEquivalentValues(left: unknown, right: unknown): boolean {
 	if (areEquivalentValues(left, right)) return true;
-	if (!isRecord(left) || !isRecord(right) ||
-		(left.type !== "function_call" && left.type !== "custom_tool_call") ||
-		(left.type !== right.type)) return false;
+	if (!isRecord(left) || !isRecord(right)) return false;
+	if (isReplayCallType(left.type) && isReplayCallType(right.type)) {
+		return areReplayEquivalentToolCalls(left, right);
+	}
+	if (!isReplayOutputType(left.type) || !isReplayOutputType(right.type)) return false;
+	if (left.type !== right.type &&
+		!((left.type === "function_call_output" && right.type === "custom_tool_call_output") ||
+			(left.type === "custom_tool_call_output" && right.type === "function_call_output"))) return false;
+	const normalizedLeft = { ...left, type: "function_call_output" };
+	const normalizedRight = { ...right, type: "function_call_output" };
+	return areEquivalentValues(normalizedLeft, normalizedRight);
+}
 
-	const leftStatus = left.status;
-	const rightStatus = right.status;
-	const statusCompatible =
-		(leftStatus === undefined && rightStatus === "completed") ||
-		(leftStatus === "completed" && rightStatus === undefined);
-	if (!statusCompatible) return false;
-
-	const withoutStatus = (value: Record<string, unknown>) => {
-		const copy = { ...value };
-		delete copy.status;
-		return copy;
-	};
-	return areEquivalentValues(withoutStatus(left), withoutStatus(right));
+function isReplayOutputItem(value: unknown): value is Record<string, unknown> {
+	return isRecord(value) && isReplayOutputType(value.type);
 }
 
 // Match pruned output runs by call ID; all other items must stay unchanged. -- PI/gpt-6-astra
@@ -263,17 +333,17 @@ export function alignPrunedInput(actual: readonly unknown[], expected: readonly 
 	let actualIndex = 0;
 	for (let expectedIndex = 0; expectedIndex < expected.length;) {
 		const item = expected[expectedIndex];
-		if (isRecord(item) && item.type === "function_call_output") {
+		if (isReplayOutputItem(item)) {
 			const outputs = new Map<string, number>();
 			while (expectedIndex < expected.length) {
 				const output = expected[expectedIndex];
-				if (!isRecord(output) || output.type !== "function_call_output") break;
+				if (!isReplayOutputItem(output)) break;
 				if (typeof output.call_id !== "string" || outputs.has(output.call_id)) return undefined;
 				outputs.set(output.call_id, expectedIndex++);
 			}
 			while (actualIndex < actual.length) {
 				const output = actual[actualIndex];
-				if (!isRecord(output) || output.type !== "function_call_output") break;
+				if (!isReplayOutputItem(output)) break;
 				const index = typeof output.call_id === "string" ? outputs.get(output.call_id) : undefined;
 				if (index === undefined || !areReplayEquivalentValues(
 					{ ...output, output: undefined },

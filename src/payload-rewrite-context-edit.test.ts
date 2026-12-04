@@ -113,3 +113,42 @@ test("native replay accepts Pi 1.7 completed status on a function call", () => {
 	});
 	expect(result.ok).toBe(true);
 });
+
+test("native replay accepts Pi grammar custom-tool conversion", () => {
+	const old = user("old", null, "hidden old fact");
+	const kept = user("kept", "old", "kept fact");
+	const assistant = {
+		type: "message", id: "assistant", parentId: "checkpoint", timestamp: stamp,
+		message: {
+			role: "assistant", provider: model.provider, api: model.api, model: model.id,
+			stopReason: "toolUse", timestamp: 2,
+			content: [{ type: "toolCall", id: "call_search|fc_search", name: "search", arguments: { input: JSON.stringify({ query: "pi" }) } }],
+		},
+	};
+	const tool = {
+		type: "message", id: "tool", parentId: "assistant", timestamp: stamp,
+		message: {
+			role: "toolResult", toolCallId: "call_search|fc_search", toolName: "search", isError: false,
+			content: [{ type: "text", text: "ok" }], timestamp: 3,
+		},
+	};
+	const next = user("next", "tool", "continue");
+	const payload = replayPayload([summary, kept.message, assistant.message, tool.message, next.message]);
+	payload.input = payload.input.map((item) => {
+		if (!item || typeof item !== "object") return item;
+		const typed = item as Record<string, unknown>;
+		if (typed.type === "function_call") {
+			const args = JSON.parse(String(typed.arguments)) as { input: string };
+			return { type: "custom_tool_call", call_id: typed.call_id, name: typed.name, input: args.input, status: "completed" };
+		}
+		if (typed.type === "function_call_output") return { ...typed, type: "custom_tool_call_output" };
+		return item;
+	});
+	const result = rewriteResponsesPayloadWithNativeReplay({
+		model: model as never,
+		payload,
+		branchEntries: [old, kept, checkpoint, assistant, tool, next] as never,
+		compactionEntry: checkpoint as never,
+	});
+	expect(result.ok).toBe(true);
+});
