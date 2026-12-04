@@ -27,7 +27,7 @@ Fork-specific improvements include:
 
 ## Releases and branch policy
 
-This source targets **0.7.4-fork.7**, based on community **0.7.4**, adding verified resumable portable prefixes and cooperative linear-time chunk planning while retaining native V2 diagnostics. Prior fork.6 and earlier immutable releases remain retained for rollback; older runtimes ignore prefix progress and may need full regeneration. Source version, GitHub publication, disk selection and active-session loading are separate facts. Fork releases use `<community-version>-fork.<revision>`.
+This source targets **0.7.4-fork.8**, based on community **0.7.4**, adding the Pi 1.7 replay compatibility guard while retaining verified resumable portable prefixes, cooperative linear-time chunk planning and native V2 diagnostics. Prior fork.6 and earlier immutable releases remain retained for rollback; older runtimes ignore prefix progress and may need full regeneration. Source version, GitHub publication, disk selection and active-session loading are separate facts. Fork releases use `<community-version>-fork.<revision>`.
 
 - `main`: our maintained integration and release branch, including fork fixes.
 - `upstream-main`: an exact mirror of the community's `main`, with no fork commits. Never install from this branch.
@@ -36,7 +36,7 @@ This source targets **0.7.4-fork.7**, based on community **0.7.4**, adding verif
 Install a reproducible release:
 
 ```bash
-pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.7
+pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.8
 ```
 
 Verify that the matching Release and checksums exist before installing. [GitHub Releases](https://github.com/chenhaoxiang/pi-better-compaction/releases) include the installable package tarball, a provenance manifest, and `SHA256SUMS`. These GitHub releases are not npm publications under the upstream author's namespace. See [release maintenance](docs/releasing.md) for asset installation and future releases.
@@ -46,7 +46,7 @@ Verify that the matching Release and checksums exist before installing. [GitHub 
 Install the maintained fork rather than the similarly named upstream npm package:
 
 ```bash
-pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.7
+pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.8
 ```
 
 For reproducible behavior, pin a reviewed commit instead of a moving branch:

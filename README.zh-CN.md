@@ -12,7 +12,7 @@
 
 ## 发布版本与分支约定
 
-本源码目标版本为 **0.7.4-fork.7**，基于社区 **0.7.4**，增加可验证的 portable 前缀接续和可取消的线性分块准备，保留原生 V2 诊断。此前 fork.6 及更早固定版本保留；旧运行时忽略前缀进度，回退可能需要完整重算。源码版本、GitHub 发布、磁盘选择和活跃会话加载分别核验；fork 使用 `<社区版本>-fork.<修订号>`，不冒充社区新版本。
+本源码目标版本为 **0.7.4-fork.8**，基于社区 **0.7.4**，增加 Pi 1.7 原生回放兼容保护，并保留可验证的 portable 前缀接续、可取消的线性分块准备和原生 V2 诊断。此前 fork.6 及更早固定版本保留；旧运行时忽略前缀进度，回退可能需要完整重算。源码版本、GitHub 发布、磁盘选择和活跃会话加载分别核验；fork 使用 `<社区版本>-fork.<修订号>`，不冒充社区新版本。
 
 - `main`：我们的维护、整合与发布主线，保留 fork 修复。
 - `upstream-main`：仅镜像社区 `main`，不加入 fork 提交，也不作为安装来源。
@@ -21,7 +21,7 @@
 固定版本安装：
 
 ```bash
-pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.7
+pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.8
 ```
 
 安装前核对同版本 Release 与校验文件确实存在。[GitHub Releases](https://github.com/chenhaoxiang/pi-better-compaction/releases) 提供可安装的包、来源清单和 `SHA256SUMS` 校验文件；这不是向上游作者的 npm 命名空间发布。发布及制品安装流程见[维护说明](docs/releasing.md)。
@@ -30,7 +30,7 @@ pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.7
 
 ```bash
 # 核对同版本 Release 后安装固定维护版。
-pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.7
+pi install git:github.com/chenhaoxiang/pi-better-compaction@v0.7.4-fork.8
 ```
 
 上游 npm 包 `@lll9p/pi-better-compaction` 是独立发布版本，不一定包含本 fork 的修复。只在安全空闲点按正常流程采用；安装不热更新活动会话，不为验证强制重载原业务。
