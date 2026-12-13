@@ -99,4 +99,64 @@ describe("alignPrunedInput", () => {
 		// status differs => should fail (only output is ignored)
 		expect(alignPrunedInput(actual, expected)).toBeUndefined();
 	});
+
+	test("accepts Pi 1.7 completed status on function calls", () => {
+		const actual = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}", status: "completed" }];
+		const expected = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}" }];
+		expect(alignPrunedInput(actual, expected)).toEqual([0]);
+	});
+
+	test("accepts Pi 1.7 completed status on custom tool calls", () => {
+		const actual = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "{}", status: "completed" }];
+		const expected = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "{}" }];
+		expect(alignPrunedInput(actual, expected)).toEqual([0]);
+	});
+
+	test("accepts a Pi grammar custom-tool conversion of the legacy function shape", () => {
+		const actual = [
+			{ type: "custom_tool_call", call_id: "c1", name: "search", input: '{"query":"pi"}', status: "completed" },
+			{ type: "custom_tool_call_output", call_id: "c1", output: "ok" },
+		];
+		const expected = [
+			{ type: "function_call", id: "fc_c1", call_id: "c1", name: "search", arguments: '{"input":"{\\"query\\":\\"pi\\"}"}' },
+			{ type: "function_call_output", call_id: "c1", output: "ok" },
+		];
+		expect(alignPrunedInput(actual, expected)).toEqual([0, 1]);
+	});
+
+	test("does not accept a non-terminal tool-call status", () => {
+		const actual = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}", status: "in_progress" }];
+		const expected = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
+
+	test("completed status cannot hide a changed function call", () => {
+		const actual = [{ type: "function_call", call_id: "c1", name: "write", arguments: "{}", status: "completed" }];
+		const expected = [{ type: "function_call", call_id: "c1", name: "read", arguments: "{}" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
+
+	test("completed status cannot hide changed custom tool input", () => {
+		const actual = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "changed", status: "completed" }];
+		const expected = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "original" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
+
+	test("grammar conversion cannot hide changed custom input", () => {
+		const actual = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "changed", status: "completed" }];
+		const expected = [{ type: "function_call", id: "fc_c1", call_id: "c1", name: "search", arguments: '{"input":"original"}' }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
+
+	test("grammar conversion rejects malformed function-call arguments JSON", () => {
+		const actual = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "original", status: "completed" }];
+		const expected = [{ type: "function_call", id: "fc_c1", call_id: "c1", name: "search", arguments: "{not-json" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
+
+	test("completed status is not accepted on function-call outputs", () => {
+		const actual = [{ type: "function_call_output", call_id: "c1", output: "ok", status: "completed" }];
+		const expected = [{ type: "function_call_output", call_id: "c1", output: "ok" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
 });
