@@ -148,6 +148,12 @@ describe("alignPrunedInput", () => {
 		expect(alignPrunedInput(actual, expected)).toBeUndefined();
 	});
 
+	test("grammar conversion rejects malformed function-call arguments JSON", () => {
+		const actual = [{ type: "custom_tool_call", call_id: "c1", name: "search", input: "original", status: "completed" }];
+		const expected = [{ type: "function_call", id: "fc_c1", call_id: "c1", name: "search", arguments: "{not-json" }];
+		expect(alignPrunedInput(actual, expected)).toBeUndefined();
+	});
+
 	test("completed status is not accepted on function-call outputs", () => {
 		const actual = [{ type: "function_call_output", call_id: "c1", output: "ok", status: "completed" }];
 		const expected = [{ type: "function_call_output", call_id: "c1", output: "ok" }];
